@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+httpx
+google-generativeai
+websockets
+aiosqlite
+python-multipart
