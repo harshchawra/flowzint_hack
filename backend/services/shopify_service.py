@@ -31,12 +31,15 @@ async def fetch_products(limit: int = 12, query: str = "") -> List[dict]:
             products = [_parse_product(i) for i in items]
             if query:
                 query_lower = query.lower()
-                products = [
+                filtered = [
                     p for p in products
                     if query_lower in p["title"].lower()
                     or query_lower in p["description"].lower()
                     or any(query_lower in t for t in p["tags"])
+                    or any(t in query_lower for t in p["tags"])
                 ]
+                # If nothing matches, return all products
+                return filtered if filtered else products
             return products
     except Exception as e:
         print(f"FakeStore API error: {e}")

@@ -1,33 +1,63 @@
 import { useState } from 'react'
 import Login from './pages/Login'
 import Sidebar from './components/Sidebar'
+import SalesChat from './pages/SalesChat'
 import { useTheme } from './context/ThemeContext'
 
 function App() {
   const [customer, setCustomer] = useState(null)
   const [activeBot, setActiveBot] = useState('sales')
   const [page, setPage] = useState('chat')
-  const [cartCount, setCartCount] = useState(0)
+  const [cart, setCart] = useState([])
   const { isDark } = useTheme()
+
+  const addToCart = (product) => {
+    setCart(prev => {
+      const existing = prev.find(p => p.id === product.id)
+      if (existing) {
+        return prev.map(p => p.id === product.id
+          ? { ...p, quantity: p.quantity + 1 }
+          : p
+        )
+      }
+      return [...prev, { ...product, quantity: 1 }]
+    })
+  }
 
   if (!customer) {
     return <Login onLogin={setCustomer} />
   }
 
   return (
-    <div className={`flex min-h-screen ${isDark ? 'bg-[#0a0a0a] text-white' : 'bg-[#ffffff] text-black'}`}>
+    <div className={`flex min-h-screen ${isDark ? 'bg-[#0a0a0a] text-white' : 'bg-white text-black'}`}>
       <Sidebar
         activeBot={activeBot}
         setActiveBot={setActiveBot}
-        cartCount={cartCount}
+        cartCount={cart.length}
         setPage={setPage}
       />
-      <main className="flex-1 flex flex-col">
-        <p className="text-center mt-20 opacity-40 text-sm">
-          {page === 'chat' && `${activeBot} bot — coming soon`}
-          {page === 'cart' && 'Cart — coming soon'}
-          {page === 'orders' && 'Orders — coming soon'}
-        </p>
+      <main className="flex-1 overflow-hidden">
+        {page === 'chat' && activeBot === 'sales' && (
+          <SalesChat
+            customer={customer}
+            onAddToCart={addToCart}
+          />
+        )}
+        {page === 'chat' && activeBot !== 'sales' && (
+          <div className="flex items-center justify-center h-screen opacity-30 text-sm">
+            {activeBot} bot — coming soon
+          </div>
+        )}
+        {page === 'cart' && (
+          <div className="flex items-center justify-center h-screen opacity-30 text-sm">
+            Cart — coming soon
+          </div>
+        )}
+        {page === 'orders' && (
+          <div className="flex items-center justify-center h-screen opacity-30 text-sm">
+            Orders — coming soon
+          </div>
+        )}
       </main>
     </div>
   )

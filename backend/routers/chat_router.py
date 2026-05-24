@@ -56,6 +56,15 @@ async def chat_websocket(websocket: WebSocket, customer_id: str):
             bot_mode = data.get("bot_mode", "sales")
             last_product_data = data.get("last_product", None)
 
+            # Reinitialize session if wiped by server reload
+            if customer_id not in sessions:
+                sessions[customer_id] = {
+                    "last_product": None,
+                    "bot_mode": "sales",
+                    "sentiment_scores": [],
+                    "conversation": [],
+                }
+
             sessions[customer_id]["bot_mode"] = bot_mode
             if last_product_data:
                 sessions[customer_id]["last_product"] = last_product_data

@@ -1,13 +1,14 @@
 import os
 import json
 import re
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from dotenv import load_dotenv
 
 load_dotenv()
 
-genai.configure(api_key=os.getenv("GEMINI_API_KEY", ""))
-model = genai.GenerativeModel("gemini-1.5-flash")
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY", ""))
+MODEL = "gemini-2.0-flash"
 
 SALES_SYSTEM = """You are an intelligent AI Sales Assistant for an e-commerce platform.
 Your goals:
@@ -92,6 +93,47 @@ Customer name: {customer_name}
 Conversation: {conversation}
 Return ONLY the JSON."""
 
+
+# async def chat(
+#     bot_mode: str,
+#     message: str,
+#     conversation_history: list,
+#     memory_context: str,
+#     tone_instruction: str,
+#     product_context: str = "",
+# ) -> str:
+#     system_map = {
+#         "sales": SALES_SYSTEM,
+#         "support": SUPPORT_SYSTEM,
+#         "care": CARE_SYSTEM,
+#     }
+#     system_template = system_map.get(bot_mode, SUPPORT_SYSTEM)
+#     system_prompt = system_template.format(
+#         memory_context=memory_context,
+#         tone_instruction=tone_instruction,
+#         product_context=product_context,
+#     )
+
+#     # Build history for multi-turn
+#     history = []
+#     for msg in conversation_history[:-1]:
+#         role = "user" if msg["role"] == "user" else "model"
+#         history.append(types.Content(
+#             role=role,
+#             parts=[types.Part(text=msg["content"])]
+#         ))
+
+#     full_message = f"{system_prompt}\n\nCustomer: {message}" if not history else message
+
+#     response = await client.aio.models.generate_content(
+#         model=MODEL,
+#         contents=history + [types.Content(
+#             role="user",
+#             parts=[types.Part(text=full_message)]
+#         )],
+#     )
+#     return response.text
+
 async def chat(
     bot_mode: str,
     message: str,
@@ -100,25 +142,9 @@ async def chat(
     tone_instruction: str,
     product_context: str = "",
 ) -> str:
-    system_map = {
-        "sales": SALES_SYSTEM,
-        "support": SUPPORT_SYSTEM,
-        "care": CARE_SYSTEM,
-    }
-    system_template = system_map.get(bot_mode, SUPPORT_SYSTEM)
-    system_prompt = system_template.format(
-        memory_context=memory_context,
-        tone_instruction=tone_instruction,
-        product_context=product_context,
-    )
-    history = []
-    for msg in conversation_history[:-1]:
-        role = "user" if msg["role"] == "user" else "model"
-        history.append({"role": role, "parts": [msg["content"]]})
-    chat_session = model.start_chat(history=history)
-    full_message = f"{system_prompt}\n\nCustomer: {message}" if not history else message
-    response = await chat_session.send_message_async(full_message)
-    return response.text
+    # Mock response during development
+    return f"Got your message: '{message}'. I'm your {bot_mode} assistant — AI responses will be live in demo mode."
+
 
 async def parse_order_from_message(message: str, last_product: dict) -> dict:
     last_product_title = last_product.get("title", "") if last_product else ""
@@ -126,19 +152,26 @@ async def parse_order_from_message(message: str, last_product: dict) -> dict:
         message=message,
         last_product=last_product_title
     )
-    response = model.generate_content(prompt)
-    raw = response.text.strip()
-    raw = re.sub(r"```json|```", "", raw).strip()
+    response = await client.aio.models.generate_content(
+        model=MODEL,
+        contents=prompt,
+    )
+    raw = re.sub(r"```json|```", "", response.text).strip()
     try:
         return json.loads(raw)
     except Exception:
         return {}
 
+
 async def generate_conversation_summary(mode: str, conversation: list) -> str:
     conv_text = "\n".join([f"{m['role']}: {m['content']}" for m in conversation])
     prompt = SUMMARY_PROMPT.format(mode=mode, conversation=conv_text)
-    response = model.generate_content(prompt)
+    response = await client.aio.models.generate_content(
+        model=MODEL,
+        contents=prompt,
+    )
     return response.text.strip()
+
 
 async def generate_escalation_briefing(customer_name: str, conversation: list) -> dict:
     conv_text = "\n".join([f"{m['role']}: {m['content']}" for m in conversation])
@@ -146,7 +179,10 @@ async def generate_escalation_briefing(customer_name: str, conversation: list) -
         customer_name=customer_name,
         conversation=conv_text
     )
-    response = model.generate_content(prompt)
+    response = await client.aio.models.generate_content(
+        model=MODEL,
+        contents=prompt,
+    )
     raw = re.sub(r"```json|```", "", response.text).strip()
     try:
         return json.loads(raw)
@@ -158,3 +194,4 @@ async def generate_escalation_briefing(customer_name: str, conversation: list) -
             "recommended_action": "Review conversation and contact customer",
             "urgency": "medium"
         }
+    
