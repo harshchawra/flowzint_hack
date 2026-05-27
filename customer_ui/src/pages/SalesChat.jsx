@@ -4,7 +4,7 @@ import axios from 'axios'
 import useWebSocket from '../hooks/useWebSocket'
 import { useTheme } from '../context/ThemeContext'
 
-export default function SalesChat({ customer, onAddToCart }) {
+export default function SalesChat({ customer, onAddToCart, onProductClick }) {
   const { isDark } = useTheme()
   const { connected, lastMessage, sendMessage } = useWebSocket(customer.customer_id)
 
@@ -105,6 +105,7 @@ export default function SalesChat({ customer, onAddToCart }) {
 
   const handleProductClick = (product) => {
     lastProduct.current = product
+    onProductClick(product)
     console.log('Product clicked:', product)
   }
 

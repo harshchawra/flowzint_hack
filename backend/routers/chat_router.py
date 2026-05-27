@@ -4,6 +4,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from core.websocket_manager import manager
 from services import memory_service, gemini_service, sentiment_service, order_service, shopify_service
+from services.order_service import place_order as _place_order
 
 router = APIRouter()
 
@@ -21,6 +22,37 @@ async def login(req: LoginRequest):
         "name": customer["name"],
         "is_new": not customer.get("location")
     }
+
+class OrderRequest(BaseModel):
+    customer_id: str
+    product_id: str
+    product_title: str
+    product_price: float
+    quantity: int
+    address: str
+    city: str
+    pincode: str
+    payment_method: str = 'COD'
+
+@router.post("/orders/place")
+async def place_order_endpoint(req: OrderRequest):
+    order = await _place_order(
+        customer_id=req.customer_id,
+        product_id=req.product_id,
+        product_title=req.product_title,
+        product_price=req.product_price,
+        quantity=req.quantity,
+        address=req.address,
+        city=req.city,
+        pincode=req.pincode,
+        payment_method=req.payment_method,
+    )
+    await manager.notify_business("new_order", {
+        "order": order,
+        "customer_id": req.customer_id,
+    })
+    return order
+
 
 @router.get("/products")
 async def get_products(query: str = ""):
